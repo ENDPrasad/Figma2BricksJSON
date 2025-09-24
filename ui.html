@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fig2Bricks JSON</title>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f9f9f9;
+      color: #333;
+    }
+
+    h1 {
+      font-size: 18px;
+      margin-bottom: 12px;
+      color: #1a1a1a;
+    }
+
+    .section {
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      margin-bottom: 12px;
+    }
+
+    button {
+      padding: 10px 16px;
+      margin-right: 10px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 14px;
+    }
+
+    button.primary {
+      background-color: #287CB2;
+      color: #fff;
+    }
+
+    button.secondary {
+      background-color: #EDEDED;
+      color: #333;
+    }
+
+    .component-list {
+      max-height: 150px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 8px;
+      background: #fafafa;
+    }
+
+    .component-item {
+      padding: 4px 6px;
+      border-bottom: 1px solid #eee;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .component-item:last-child {
+      border-bottom: none;
+    }
+
+    textarea {
+      width: 100%;
+      height: 200px;
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-family: monospace;
+      font-size: 13px;
+      resize: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Fig2Bricks JSON Exporter</h1>
+
+  <div class="section">
+    <label>Selected Component:</label>
+    <div id="selectedNode" style="margin-bottom: 8px; font-weight: 500;">None</div>
+
+    <label>Assign Component Type:</label>
+    <select id="componentType">
+      <option value="header">Header</option>
+      <option value="footer">Footer</option>
+      <option value="aside">Aside</option>
+      <option value="section" selected>Section</option>
+      <option value="main">Main</option>
+      <option value="custom">Custom</option>
+    </select>
+    <button class="primary" id="assignTypeBtn">Assign Type</button>
+  </div>
+
+  <div class="section">
+    <label>Mapped Components:</label>
+    <div id="mappedComponents" class="component-list">No components mapped yet.</div>
+  </div>
+
+  <div class="section">
+    <button class="primary" id="convertBtn">Convert to JSON</button>
+    <button class="secondary" id="copyBtn">Copy JSON</button>
+  </div>
+
+  <textarea id="jsonOutput" readonly placeholder="Generated JSON will appear here..."></textarea>
+
+  <script>
+    const selectedNodeEl = document.getElementById("selectedNode");
+    const componentTypeEl = document.getElementById("componentType");
+    const mappedComponentsEl = document.getElementById("mappedComponents");
+    const assignTypeBtn = document.getElementById("assignTypeBtn");
+    const convertBtn = document.getElementById("convertBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const jsonOutput = document.getElementById("jsonOutput");
+
+    let selectedNodeId = null;
+    let mappedComponents = {};
+
+    // Update currently selected node
+    window.onmessage = event => {
+      const msg = event.data.pluginMessage;
+      if (msg.type === "selected-node") {
+        selectedNodeId = msg.id;
+        selectedNodeEl.textContent = msg.name;
+      }
+      if (msg.type === "show-json") {
+        jsonOutput.value = msg.json;
+      }
+    };
+
+    // Assign type to selected component
+    assignTypeBtn.onclick = () => {
+      if (!selectedNodeId) return alert("Select a component in Figma first.");
+      const type = componentTypeEl.value;
+      mappedComponents[selectedNodeId] = type;
+      parent.postMessage({ pluginMessage: { type: "set-component-type", nodeId: selectedNodeId, componentType: type } }, "*");
+      renderMappedComponents();
+    };
+
+    // Render mapped components list
+    function renderMappedComponents() {
+      if (Object.keys(mappedComponents).length === 0) {
+        mappedComponentsEl.textContent = "No components mapped yet.";
+        return;
+      }
+      mappedComponentsEl.innerHTML = "";
+      for (const [id, type] of Object.entries(mappedComponents)) {
+        const div = document.createElement("div");
+        div.className = "component-item";
+        div.textContent = `${id}`;
+        const span = document.createElement("span");
+        span.textContent = type;
+        div.appendChild(span);
+        mappedComponentsEl.appendChild(div);
+      }
+    }
+
+    // Convert to JSON
+    convertBtn.onclick = () => {
+      parent.postMessage({ pluginMessage: { type: "convert-json" } }, "*");
+    };
+
+    // Copy JSON to clipboard
+    copyBtn.onclick = () => {
+      if (!jsonOutput.value) return;
+      jsonOutput.select();
+      document.execCommand("copy");
+      alert("✅ JSON copied to clipboard!");
+    };
+
+    // Request initial selection from Figma
+    parent.postMessage({ pluginMessage: { type: "request-selection" } }, "*");
+  </script>
+</body>
+</html>
